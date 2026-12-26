@@ -12,8 +12,10 @@ from __future__ import annotations
 import os
 import re
 
-_INPUT_MARKER_RE = re.compile(r"\\(input|include)\{")
+_INPUT_MARKER_RE = re.compile(r"\\(input|include)\s*\{([^{}]+)\}")
 _LINE_COMMENT_RE = re.compile(r"[ \t]*%")
+_DOCUMENT_BEGIN_RE = re.compile(r"\\begin\{document\}")
+_DOCUMENT_END_RE = re.compile(r"\\end\{document\}")
 
 
 def read_lines(path: str) -> list[str]:
@@ -45,6 +47,40 @@ def drop_comment_lines(lines: list[str]) -> list[str]:
     return [line for line in lines if not _LINE_COMMENT_RE.match(line)]
 
 
+def document_body(path: str) -> str:
+    """Return comment-stripped document body, preserving source line numbers.
+
+    Text before the active ``\\begin{document}`` and after
+    ``\\end{document}`` is blanked. If either boundary is absent, the
+    body is empty so a malformed or non-document entry file is not
+    mistaken for prose.
+    """
+    lines = read_lines(path)
+    body_started = False
+    body_ended = False
+    output = []
+    for raw in lines:
+        line = strip_comment(raw)
+        if not body_started:
+            match = _DOCUMENT_BEGIN_RE.search(line)
+            if match:
+                body_started = True
+                line = line[match.end():]
+            else:
+                line = ""
+        if body_started and not body_ended:
+            match = _DOCUMENT_END_RE.search(line)
+            if match:
+                line = line[:match.start()]
+                body_ended = True
+        else:
+            line = ""
+        output.append(line)
+    if not body_started or not body_ended:
+        return ""
+    return "\n".join(output)
+
+
 def discover_tex(root: str) -> list[str]:
     """Every .tex file of the paper as root-relative paths, sorted,
     except paper.tex (the root itself).
@@ -68,27 +104,29 @@ def discover_tex(root: str) -> list[str]:
     return sorted(found)
 
 
-def assembly_order(root: str, files: list[str]) -> list[tuple[str, bool]]:
-    """The assembly: files as (path, mentioned) pairs.
+def assembly_order(root: str, files: list[str]) -> list[tuple[str, str]]:
+    """The assembly: files as (path, command) pairs.
 
-    Order = \\input order of paper.tex (the reading order); files
-    not mentioned by paper.tex append after, sorted, marked False
+    Order = \\input/\\include order of paper.tex; files
+    not mentioned by paper.tex append after, sorted, with an empty command
     -- they are work-in-progress, not yet assembled.
     """
     inputs = []
-    for line in read_lines(os.path.join(root, "paper.tex")):
-        if _INPUT_MARKER_RE.search(line):
-            name = re.sub(r".*\\(?:input|include)\{", "", line)
-            name = re.sub(r"\}.*", "", name)
-            inputs.append(name)
+    for raw_line in read_lines(os.path.join(root, "paper.tex")):
+        line = strip_comment(raw_line)
+        for match in _INPUT_MARKER_RE.finditer(line):
+            name = match.group(2).strip()
+            if name:
+                target = name if name.endswith(".tex") else name + ".tex"
+                inputs.append((target, match.group(1)))
     remaining = list(files)
-    assembly: list[tuple[str, bool]] = []
-    for name in inputs:
+    assembly: list[tuple[str, str]] = []
+    for name, command in inputs:
         for j, path in enumerate(remaining):
-            if path == name + ".tex" or path.endswith("/" + name + ".tex"):
-                assembly.append((remaining.pop(j), True))
+            if path == name or path.endswith("/" + name):
+                assembly.append((remaining.pop(j), command))
                 break
-    return assembly + [(path, False) for path in remaining]
+    return assembly + [(path, "") for path in remaining]
 
 
 def section_base(path: str) -> str:

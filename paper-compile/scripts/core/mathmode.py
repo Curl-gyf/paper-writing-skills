@@ -52,7 +52,7 @@ def extract_math(base: str, text: str) -> list[tuple[int, str]]:
             e = after.find(end)
             if e < 0:
                 return
-            segments.append((b, after[:e]))
+            segments.append((b + len(begin), after[:e]))
             blanked = " " * (len(begin) + e + len(end))
             text = text[:b] + blanked + after[e + len(end):]
 
@@ -78,7 +78,7 @@ def extract_math(base: str, text: str) -> list[tuple[int, str]]:
             if is_open:
                 content = "".join(piece)
                 if content:
-                    segments.append((open_at, content))
+                    segments.append((open_at + 1, content))
                 is_open, piece = False, []
             else:
                 is_open, open_at, piece = True, i, []
@@ -94,47 +94,69 @@ def extract_math(base: str, text: str) -> list[tuple[int, str]]:
     return segments
 
 
-def iter_tokens(segment: str) -> Iterator[str]:
+def iter_token_spans(segment: str) -> Iterator[tuple[str, int]]:
     """Yield control-sequence tokens left to right.
 
     A token swallows its own single, simple braced argument
     (\\at{Application} stays one token); a font switch additionally
     swallows one unbraced letter (\\mathcal M -> \\mathcal{M}).
     """
-    s = segment
+    cursor = 0
     while True:
-        m = _CONTROL_SEQ_RE.search(s)
+        m = _CONTROL_SEQ_RE.search(segment, cursor)
         if not m:
             return
         token = m.group()
-        rest = s[m.end():]
+        rest = segment[m.end():]
+        end = m.end()
         m2 = _BRACED_ARG_RE.match(rest)
         if m2:
             token += m2.group()
-            s = rest[m2.end():]
+            end += m2.end()
         elif token[1:] in FONT_SWITCHES and _UNBRACED_LETTER_RE.match(rest):
             lead = 2 if rest.startswith(" ") else 1
             token = f"{token}{{{rest[lead - 1]}}}"
-            s = rest[lead:]
-        else:
-            s = rest
+            end += lead
+        yield token, m.start()
+        cursor = end
+
+
+def iter_tokens(segment: str) -> Iterator[str]:
+    """Yield token strings, retaining the historical simple interface."""
+    for token, _offset in iter_token_spans(segment):
         yield token
 
 
 def collect_tokens(
-    root: str, order: list[str], swallow: frozenset[str] = frozenset()
-) -> list[tuple[str, str]]:
-    """(section base, token) for every math token, in reading order.
+    root: str,
+    order: list[str],
+    swallow: frozenset[str] = frozenset(),
+    include_root_body: bool = False,
+) -> list[tuple[str, str, str, int]]:
+    """(section base, token, source path, source line) in reading order.
 
     Files are read through macromap.read_content: comment-stripped
     and swallow-blanked, so \\eat-style removed content never
     reaches the math scan.
     """
     tokens = []
-    for path in order:
+    sources = []
+    if include_root_body:
+        root_path = os.path.join(root, "paper.tex")
+        body = texscan.document_body(root_path)
+        if body:
+            sources.append(("paper.tex", body))
+    sources.extend(
+        (path, macromap.read_content(os.path.join(root, path), swallow))
+        for path in order
+    )
+    for path, text in sources:
         base = texscan.section_base(path)
-        text = macromap.read_content(os.path.join(root, path), swallow)
-        for _pos, segment in extract_math(base, text):
-            for token in iter_tokens(segment):
-                tokens.append((base, token))
+        if path == "paper.tex":
+            text = macromap.blank_swallowed(text, swallow)
+        for math_offset, segment in extract_math(base, text):
+            for token, token_offset in iter_token_spans(segment):
+                absolute = math_offset + token_offset
+                line = text.count("\n", 0, absolute) + 1
+                tokens.append((base, token, path, line))
     return tokens

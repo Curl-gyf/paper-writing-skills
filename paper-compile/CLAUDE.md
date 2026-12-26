@@ -1,15 +1,13 @@
 # paper-compile (prototype)
 
-A Claude Code skill that tracks the **writing state** of a LaTeX
-paper — this round: the file map (assembly order, file roles,
-headings) and the math notation as actually used. This directory IS
+An Agent Skill that tracks the **writing state** of a LaTeX paper through
+seven machine views and independent mechanical checks. This directory IS
 the skill package
 (SKILL.md at its root), living in the `paper-writing-skills`
 monorepo beside its siblings `paper-scaffold/` (section
-scaffolding — an empty stub) and `paper-init/` (venue bootstrap —
-an empty stub reserved for the graduation-project student). It is the
-starting prototype for an undergraduate graduation project ("毕设")
-that will extend it.
+scaffolding — an empty stub), `paper-init/` (venue bootstrap under development)
+and `paper-review/` (LLM proposals and author handoff). This undergraduate
+graduation-project fork extends the original prototype.
 
 Repo-wide conventions — Conventional Commits, scopes, the verdict
 rule, additive-only ledger contracts, the `test/` sandbox — live in
@@ -19,11 +17,10 @@ here.
 ## Design principles (standing rulings)
 
 1. **Minimality — the mechanical layer of writing state.** The
-   skill owns machine views (file_map, notation; later build rounds
-   extend the set) and machine checks (any mechanical function of
+   skill owns seven machine views and machine checks (any mechanical function of
    the sources: typography, citation hygiene, dangling labels).
    Judgment — style, venue policy, claim-hood — belongs to the
-   author and, in later rounds, curated ledgers maintained with the
+   author and curated ledgers maintained with the
    author; venue bootstrap is the sibling `paper-init/` skill;
    repo-side style guides are read as ground truth, never shipped
    here.
@@ -39,20 +36,22 @@ here.
    WITH the author. Weakening a claim row is an author-only
    decision.
 4. **Views are disposable.** Views regenerate wholesale
-   (`compile.py`). Curated ledgers, when they arrive in a later
-   round, are durable by design: seeded once, never overwritten —
-   their author rulings exist nowhere else.
+   (`compile.py`). Curated ledgers are durable by design: created
+   once, never overwritten — their author rulings exist nowhere else.
+   Local fictional fixtures include candidates and one sample-maintainer-confirmed
+   synchronization relation; confirmation does not establish real experimental results.
 
 ## Layout
 
 - `SKILL.md` — the skill: session loop + artifact ownership.
 - `references/` — one format contract per artifact (read on demand).
 - `scripts/` — home of the state compiler: `compile.py` (the entry
-  point, the only public interface) over `core/` (view-agnostic
-  machinery: `texscan`, `mathmode`, `macromap`, `copilot`) and
-  `views/` (one module per machine view: `file_map`, `notation`;
-  Python, standard library only). The file_map and notation views
-  are built; further views land contract-first. See
+  point) and independent `check_*.py` tools over `core/` (view-agnostic
+  machinery: `texscan`, `mathmode`, `macromap`, `numscan`, `termscan`,
+  `labelscan`, `todoscan`, `patternscan`, `copilot`) and
+  `views/` (one module per machine view: `file_map`, `notation`, `numbers`,
+  `terminology`, `labels`, `todos`, `patterns`; Python, standard library only).
+  All seven machine views have been checked; patterns is an approximate inventory validated on an isolated pilot and a real-paper copy. Claims and dependencies each have a format contract and fictional pilot candidate; a separate dependency fixture simulates confirmation for the first numeric checker. See
   `scripts/README.md`.
 - Development corpus, OUTSIDE this repo: `~/Workspace/program/AMDB`
   — an svn-severed copy of a real paper (acmart, flat `sec-*.tex`
@@ -72,17 +71,17 @@ From inside the paper root, via any installed location
 or from anywhere: `PAPER_ROOT=path/to/paper python3 .../compile.py`.
 State lands in `$PAPER_ROOT/.copilot/compiled/` (views, disposable).
 
-The first cut (the file_map and notation views) is built; later
-build rounds are marked in `scripts/README.md`.
+The file_map, notation, numbers, terminology, labels, and todos views are built;
+patterns has been added for G2 and checked on an isolated pilot. Later build
+rounds are marked in `scripts/README.md`.
 
 ## Extension points (the 毕设 roadmap)
 
-- **Venue plug-in — reserved for the sibling `paper-init/` skill**
-  (empty stub; the graduation-project student designs and builds
-  it): fetch the venue kit in-tree, snapshot policy sources into
-  `.copilot/policy/sources/` (disposable), seed the durable
-  `submission-policy.md` ledger. This skill would read that ledger
-  as ground truth when checking venue rules.
+- **Venue plug-in — sibling `paper-init/` skill, under development**:
+  source capture/cache and located HTML extraction exist; source/rule drafts
+  live in its `references/`. Template parsing, rule extraction and activation
+  remain pending. Read those contracts rather than assuming the original
+  prototype's proposed policy paths are implemented.
 - **Style plug-in**: the target repo ships a style guide; the skill
   reads it as ground truth when present, stays style-agnostic
   itself.

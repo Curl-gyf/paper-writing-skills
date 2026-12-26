@@ -49,10 +49,11 @@ recurs, the fix is a macro in a macro source, not more hand-typing.
 
 - Math segments: inline `$...$`, `\(...\)`, one-line `\[...\]`, and
   the interior of display environments (`equation`, `align`,
-  `gather`, `eqnarray`, `displaymath`, `math`, `*` variants) over
-  the prose files (every discovered `.tex` the file map does not
-  classify as a macro source — `references/file_map.md`);
-  comment-stripped.
+  `gather`, `eqnarray`, `displaymath`, `math`, `*` variants) in the
+  `paper.tex` document body and prose files (every discovered `.tex`
+  the file map does not classify as a macro source —
+  `references/file_map.md`); comment-stripped. The `paper.tex`
+  preamble remains a macro source and is not scanned as prose.
 - Tokens: every control sequence plus one simple braced argument
   (`\mathcal{X}`, `\card{\A}`); structural commands (begin/end,
   cite/ref/label, text, frac, spacing) are skipped by an ignore
@@ -64,8 +65,9 @@ recurs, the fix is a macro in a macro source, not more hand-typing.
   math symbols (operators, relations, arrows, dots, delimiters,
   log-like names, named constants — the fixed `STANDARD_SYMBOLS`
   list in `scripts/views/notation.py`); a font switch applied to two or
-  more letters (`\mathit{type}` — prose emphasis); and `\kw{...}`
-  carrier macros (reserved for a future terminology view). A
+  more letters (`\mathit{type}` — prose emphasis), or to a numeric
+  value (`\mathbf{13.5}` — formatting); and `\kw{...}` carrier macros
+  (reserved for a future terminology view). A
   hand-typed standard symbol still reaches the duplicate section
   when a macro declares it.
 

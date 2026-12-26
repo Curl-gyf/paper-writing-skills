@@ -1,6 +1,6 @@
 ---
 name: paper-compile
-description: Track the writing state of a LaTeX paper through machine-compiled views — a file map (assembly order, file roles, headings) and a notation view (math symbols as used, hand-typed duplicates of declared macros) — over the .copilot/ state layout. Use when writing or editing any section of such a paper, when asked where a section or file lives or which notation macro exists, or when onboarding to a paper repo that ships the .copilot/ layout. Mechanical layer only; style and venue rules are read from the target repo or the paper-init skill when present.
+description: Track the writing state of a LaTeX paper through machine-compiled file-map, notation, numbers, terminology, labels, todos, and patterns views under .copilot/compiled/. Use when writing or editing a paper section, locating sections or notation macros, reviewing numeric literals, declared terminology, label connections, draft markers, or writing patterns, or onboarding to a paper repo with the .copilot/ layout. Mechanical layer only; style and venue rules come from the target repo or paper-init.
 ---
 
 # paper-compile
@@ -19,7 +19,12 @@ ruling.
 2. **Load state**: read the views before touching prose. They are
    the shared factual baseline — which file a section lives in
    (`file_map.md`), which notation macros exist and what was
-   hand-typed anyway (`notation.md`).
+   hand-typed anyway (`notation.md`), and which numeric literals appear
+   where (`numbers.md`), and how declared terms are written
+   (`terminology.md`), and which references point to each label
+   (`labels.md`), and which configured draft markers remain in source
+   (`todos.md`), and approximate sentence openers and source-line lengths
+   (`patterns.md`).
 3. **Write or edit** one section at a time, in place, following the
    target repo's conventions (its `CLAUDE.md`, style guide, rules —
    read them if present; work without them and say so if not).
@@ -30,13 +35,16 @@ ruling.
 
 ## Artifact ownership (the verdict rule)
 
-- **Machine views** (`file_map`, `notation` under
+- **Machine views** (`file_map`, `notation`, `numbers`, `terminology`, `labels`,
+  `todos`, `patterns` under
   `.copilot/compiled/`): mechanical functions of the sources. Never
   hand-edit; rerun the compiler. Disposable — the target repo should
   gitignore them.
-- Further views (terminology, labels, todos, numbers) and curated
-  ledgers arrive in later build rounds, contract-first: their
-  contracts land in `references/` with the artifacts, not before.
+- The `claims.md` and `dependencies.md` curated-ledger contracts in
+  `references/` accompany fictional, unconfirmed pilot candidates.
+  The sibling `paper-review` skill guides the host Agent's LLM proposals
+  and author handoff; this skill still owns mechanical state only.
+  No automated ledger maintenance or model API runner exists yet.
 - The format contract for each built artifact lives in `references/`
   (one file per artifact). Read the one for whatever you are about
   to maintain instead of holding them all in mind.

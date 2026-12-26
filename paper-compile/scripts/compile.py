@@ -2,14 +2,12 @@
 """compile.py -- the paper-compile state compiler: entry point.
 
 Builds the machine views into $PAPER_ROOT/.copilot/compiled/.
-Views this round: file_map, notation. Later build rounds add views
-(terminology, labels, todos, numbers) contract-first -- the
-contract lands with the artifact; the CLI knows only the built set.
+Views this round: file_map, notation, numbers, terminology, labels, todos, patterns.
+The CLI knows only the built set; each contract lands with its artifact.
 
 The implementation lives in two packages: core/ (view-agnostic
-machinery, one job per module -- texscan, mathmode, macromap,
-copilot) and views/ (one module per machine view -- file_map,
-notation). Bare-name scripts at this level are the only public
+machinery, one job per module) and views/ (one module per machine
+view). Bare-name scripts at this level are the only public
 interfaces; core/ and views/ modules are import-only.
 
 Pipeline (author ruling, 2026-11-02): map first -- discovery and
@@ -38,9 +36,9 @@ import signal
 import sys
 
 from core import macromap, mathmode, texscan
-from views import file_map, notation
+from views import file_map, labels, notation, numbers, patterns, terminology, todos
 
-VIEWS = ("file_map", "notation")
+VIEWS = ("file_map", "notation", "numbers", "terminology", "labels", "todos", "patterns")
 
 
 def die(message: str) -> None:
@@ -110,10 +108,9 @@ def main(argv: list[str]) -> int:
     limit_write_size()
     install_signal_exits()
 
+    want = parse_args(argv)
     root = resolve_root()
     inventory = texscan.discover_tex(root)
-    if not inventory:
-        die(f"no .tex files found under '{root}'")
     assembly = texscan.assembly_order(root, inventory)
 
     # Map scan first (author ruling, 2026-11-02): discovery + content
@@ -127,30 +124,57 @@ def main(argv: list[str]) -> int:
     macro_files = {
         path for path, (_defs, is_macro) in scans.items() if is_macro}
     def_counts = {path: len(scans[path][0]) for path in macro_files}
-    definitions = [
+    # paper.tex is omitted from the discovered file-map inventory. Its
+    # preamble still supplies macro definitions; views that inventory
+    # actual prose separately scan its document body.
+    definitions = macromap.parse_commands_tex(
+        os.path.join(root, "paper.tex")) + [
         definition
         for path, _mentioned in assembly
         for definition in scans[path][0]
     ]
-    prose = [(path, mentioned) for path, mentioned in assembly
-             if path not in macro_files]
-    if not prose:
-        die(f"no prose .tex files found under '{root}'")
-
     # \\eat-style wrappers: a declared argument the live body never
     # uses. Their calls are blanked before any prose scan, so removed
     # content is not usage, not a heading, not anything.
     swallow = macromap.swallow_names(definitions)
 
-    order = [path for path, _mentioned in prose]
-    tokens = mathmode.collect_tokens(root, order, swallow)
+    order = [path for path, _command in assembly if path not in macro_files]
+    tokens = (mathmode.collect_tokens(root, order, swallow,
+                                    include_root_body=True)
+              if "notation" in want else [])
 
-    for view in parse_args(argv):
+    for view in want:
         if view == "file_map":
             file_map.compile_file_map(
                 root, assembly, macro_files, def_counts, swallow, stamp)
         elif view == "notation":
-            notation.compile_notation(root, definitions, tokens, len(order), stamp)
+            notation.compile_notation(
+                root, definitions, tokens, len(order) + 1, stamp)
+        elif view == "numbers":
+            try:
+                numbers.compile_numbers(root, swallow, stamp)
+            except ValueError as exc:
+                die(str(exc))
+        elif view == "terminology":
+            try:
+                terminology.compile_terminology(root, swallow, stamp)
+            except ValueError as exc:
+                die(str(exc))
+        elif view == "labels":
+            try:
+                labels.compile_labels(root, swallow, stamp)
+            except ValueError as exc:
+                die(str(exc))
+        elif view == "todos":
+            try:
+                todos.compile_todos(root, stamp)
+            except (OSError, ValueError) as exc:
+                die(str(exc))
+        elif view == "patterns":
+            try:
+                patterns.compile_patterns(root, swallow, stamp)
+            except ValueError as exc:
+                die(str(exc))
     return 0
 
 
