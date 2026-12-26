@@ -6,6 +6,8 @@ extends the [luck-seu prototype](https://github.com/luck-seu/paper-writing-skill
 for an undergraduate graduation project on LLM-and-script collaborative
 academic-writing consistency review. Work is ongoing; see `DEVLOG.md`.
 
+项目架构、实现思路与当前进度见 [项目架构与开发进度](docs/项目架构与开发进度.md)。
+
 | Skill | What it does | Status |
 |---|---|---|
 | `paper-compile` | Tracks a LaTeX paper's writing state through file map and six G2 machine views: notation, numbers, terminology, labels, todos, patterns | seven machine views checked; two ledger formats and fictional candidates exist; narrow numeric comparison was user-validated on simulated-confirmation fixtures |
